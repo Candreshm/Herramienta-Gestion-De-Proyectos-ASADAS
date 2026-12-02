@@ -41,7 +41,26 @@
                 Modelo de viabilidad
             </a>
 
+            <a
+                href="{{ route('reportes.presupuestarios') }}"
+                class="btn btn-primary"
+            >
+                Reporte presupuestario y de avance
+            </a>
+
         @endif
+
+        @if(auth()->user()->role?->nombre === 'Gerencia')
+
+            <a
+                href="{{ route('reportes.proyectos') }}"
+                class="btn btn-primary"
+            >
+                Reporte de proyectos
+            </a>
+
+        @endif
+
 
         <a
             href="{{ route('proyectos.index') }}"

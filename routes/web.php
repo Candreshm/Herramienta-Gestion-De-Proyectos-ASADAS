@@ -12,6 +12,8 @@ use App\Http\Controllers\AprobacionProyectoController;
 use App\Http\Controllers\TareaProyectoController;
 use App\Http\Controllers\SeguimientoProyectoController;
 use App\Http\Controllers\DocumentoProyectoController;
+use App\Http\Controllers\ReporteProyectoController;
+use App\Http\Controllers\ReportePresupuestarioController;
 
 Route::middleware('guest')->group(function () {
 
@@ -24,6 +26,12 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
 
+    // HU-20: Reportes por estado, prioridad y criticidad (Gerencia)
+    Route::get(
+        '/reportes/proyectos',
+        [ReporteProyectoController::class, 'index']
+    )->name('reportes.proyectos');
+
     Route::get('/dashboard', function () {
         return view('dashboard');
     })->name('dashboard');
@@ -33,6 +41,7 @@ Route::middleware('auth')->group(function () {
 
     // HU-02 y HU-03: Gestión de usuarios (solo Administrador)
     Route::middleware('admin')->group(function () {
+
 // HU-13: Validación presupuestaria
 Route::get(
     '/proyectos/{proyecto}/presupuesto',
@@ -43,6 +52,12 @@ Route::put(
     '/proyectos/{proyecto}/presupuesto',
     [ValidacionPresupuestariaController::class, 'update']
 )->name('presupuesto.validacion.update');
+
+// HU-21: Reportes presupuestarios y de avance (Administrador)
+Route::get(
+    '/reportes/presupuestarios',
+    [ReportePresupuestarioController::class, 'index']
+)->name('reportes.presupuestarios');
 
 // HU-12, HU-14 y HU-15
 Route::get(
