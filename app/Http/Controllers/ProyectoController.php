@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreProyectoRequest;
 use App\Http\Requests\UpdateProyectoHu05Request;
 use App\Http\Requests\UpdateProyectoRequest;
+use App\Models\Auditoria;
 use App\Models\EstadoProyecto;
 use App\Models\EvidenciaProyecto;
 use App\Models\Proyecto;
@@ -66,7 +67,7 @@ class ProyectoController extends Controller
         return view('proyectos.create');
     }
 
-    public function store(
+        public function store(
         StoreProyectoRequest $request
     ): RedirectResponse {
         $estadoRegistrado = EstadoProyecto::where(
@@ -83,6 +84,16 @@ class ProyectoController extends Controller
             'creado_por_id' => $request->user()->id,
             'activo' => true,
         ]);
+
+        Auditoria::registrar(
+            'creado',
+            'Proyecto',
+            $proyecto->id,
+            $proyecto->id,
+            null,
+            'Registrado',
+            false
+        );
 
         return redirect()
             ->route('proyectos.show', $proyecto)
@@ -148,6 +159,8 @@ class ProyectoController extends Controller
                     'No se puede modificar un proyecto aprobado o finalizado.'
                 );
         }
+        $campos = ['codigo', 'nombre', 'descripcion', 'objetivo'];
+        $anterior = collect($proyecto->only($campos));
 
         $proyecto->update([
             'codigo' => $request->codigo,
@@ -155,6 +168,23 @@ class ProyectoController extends Controller
             'descripcion' => $request->descripcion,
             'objetivo' => $request->objetivo,
         ]);
+
+        $cambios = collect($proyecto->getChanges())
+            ->except('updated_at')
+            ->keys()
+            ->all();
+
+        if (!empty($cambios)) {
+            Auditoria::registrar(
+                'editado',
+                'Proyecto',
+                $proyecto->id,
+                $proyecto->id,
+                $anterior->only($cambios)->toJson(JSON_UNESCAPED_UNICODE),
+                collect($proyecto->only($cambios))->toJson(JSON_UNESCAPED_UNICODE),
+                false
+            );
+        }
 
         return redirect()
             ->route('proyectos.show', $proyecto)
