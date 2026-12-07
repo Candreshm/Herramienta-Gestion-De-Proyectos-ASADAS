@@ -43,6 +43,17 @@
 
         @endif
 
+                @if(auth()->user()->role?->nombre === 'Fiscal')
+
+            <a
+                href="{{ route('auditoria.index') }}"
+                class="btn btn-primary"
+            >
+                Historial de cambios y aprobaciones
+            </a>
+
+        @endif
+
         <a
             href="{{ route('proyectos.index') }}"
             class="btn btn-primary"

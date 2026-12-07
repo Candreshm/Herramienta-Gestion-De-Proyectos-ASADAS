@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\EvaluacionProyectoController;
@@ -215,6 +216,19 @@ Route::delete(
             '/viabilidad/calcular/{id}',
             [ViabilidadController::class, 'calcular']
         )->name('viabilidad.calcular');
+    });
+
+    // HU-22: Historial de cambios y aprobaciones (solo Fiscal)
+    Route::middleware('fiscal')->group(function () {
+
+        Route::get('/auditoria', [AuditoriaController::class, 'index'])
+            ->name('auditoria.index');
+
+        Route::get('/auditoria/proyectos/{proyecto}', [AuditoriaController::class, 'historial'])
+            ->name('auditoria.historial');
+
+        Route::get('/auditoria/registro/{auditoria}', [AuditoriaController::class, 'detalle'])
+            ->name('auditoria.detalle');
     });
 });
 

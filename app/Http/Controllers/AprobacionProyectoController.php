@@ -1,7 +1,7 @@
 <?php
 
 namespace App\Http\Controllers;
-
+use App\Models\Auditoria;
 use App\Models\AprobacionProyecto;
 use App\Models\EstadoProyecto;
 use App\Models\Proyecto;
@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+
 
 class AprobacionProyectoController extends Controller
 {
@@ -104,11 +105,13 @@ class AprobacionProyectoController extends Controller
                     );
             }
         }
+                $anterior = $proyecto->estado->nombre ?? 'Sin estado';
 
         DB::transaction(function () use (
             $datos,
             $request,
-            $proyecto
+            $proyecto,
+            $anterior
         ) {
             AprobacionProyecto::updateOrCreate(
                 [
@@ -135,8 +138,20 @@ class AprobacionProyectoController extends Controller
             )->firstOrFail();
 
             $proyecto->update([
-                'estado_id' => $estado->id,
+                'estado_proyecto_id' => $estado->id,
             ]);
+
+            Auditoria::registrar(
+                strtolower($datos['decision']),
+                'Proyecto',
+                $proyecto->id,
+                $proyecto->id,
+                $anterior,
+                $datos['decision']
+                    . ' | Acuerdo: ' . ($datos['numero_acuerdo'] ?? 'N/A')
+                    . ' | Justificación: ' . $datos['justificacion'],
+                true
+            );
         });
 
         return redirect()
