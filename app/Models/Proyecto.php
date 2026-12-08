@@ -142,4 +142,11 @@ public function documentos(): HasMany
         'proyecto_id'
     );
 }
+public function auditorias(): HasMany
+{
+    return $this->hasMany(
+        AuditoriaProyecto::class,
+        'proyecto_id'
+    );
+}
 }
