@@ -255,6 +255,15 @@
         >
             Historial de evaluaciones
         </a>
+        <a
+    href="{{ route(
+        'proyectos.auditoria.index',
+        $proyecto
+    ) }}"
+    class="btn btn-warning"
+>
+    Historial / Auditoría
+</a>
 
     </div>
 

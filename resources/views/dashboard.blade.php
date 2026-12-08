@@ -63,6 +63,12 @@
         >
             Ranking y viabilidad
         </a>
+        <a
+    href="{{ route('reportes.index') }}"
+    class="btn btn-primary"
+>
+    Reportes institucionales
+</a>
 
     </div>
 
