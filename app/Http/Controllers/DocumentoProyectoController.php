@@ -14,12 +14,77 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentoProyectoController extends Controller
 {
-    public function index(Proyecto $proyecto): View
-    {
-        $documentos = $proyecto->documentos()
+    public function index(
+        Request $request,
+        Proyecto $proyecto
+    ): View {
+        $query = $proyecto->documentos()
             ->with(['tipo', 'subidoPor'])
-            ->where('activo', true)
-            ->latest()
+            ->where('activo', true);
+
+        /*
+        |--------------------------------------------------------------------------
+        | HU-19: búsqueda libre
+        |--------------------------------------------------------------------------
+        */
+        if ($request->filled('buscar')) {
+            $buscar = trim($request->input('buscar'));
+
+            $query->where(function ($q) use ($buscar) {
+                $q->where(
+                    'nombre_original',
+                    'like',
+                    '%' . $buscar . '%'
+                )
+                ->orWhere(
+                    'descripcion',
+                    'like',
+                    '%' . $buscar . '%'
+                )
+                ->orWhere(
+                    'hash_archivo',
+                    'like',
+                    '%' . $buscar . '%'
+                );
+            });
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | HU-19: filtro por tipo documental
+        |--------------------------------------------------------------------------
+        */
+        if ($request->filled('tipo_documento_id')) {
+            $query->where(
+                'tipo_documento_id',
+                $request->input('tipo_documento_id')
+            );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | HU-19: rango de fechas
+        |--------------------------------------------------------------------------
+        */
+        if ($request->filled('fecha_desde')) {
+            $query->whereDate(
+                'fecha_documento',
+                '>=',
+                $request->input('fecha_desde')
+            );
+        }
+
+        if ($request->filled('fecha_hasta')) {
+            $query->whereDate(
+                'fecha_documento',
+                '<=',
+                $request->input('fecha_hasta')
+            );
+        }
+
+        $documentos = $query
+            ->latest('fecha_documento')
+            ->latest('id')
             ->paginate(10)
             ->withQueryString();
 
@@ -27,12 +92,17 @@ class DocumentoProyectoController extends Controller
             ->orderBy('nombre')
             ->get();
 
+        $totalDocumentos = $proyecto->documentos()
+            ->where('activo', true)
+            ->count();
+
         return view(
             'documentos.index',
             compact(
                 'proyecto',
                 'documentos',
-                'tipos'
+                'tipos',
+                'totalDocumentos'
             )
         );
     }
@@ -46,17 +116,20 @@ class DocumentoProyectoController extends Controller
                 'required',
                 'exists:tipos_documento,id',
             ],
+
             'archivo' => [
                 'required',
                 'file',
                 'max:10240',
                 'mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png',
             ],
+
             'descripcion' => [
                 'nullable',
                 'string',
                 'max:5000',
             ],
+
             'fecha_documento' => [
                 'nullable',
                 'date',
