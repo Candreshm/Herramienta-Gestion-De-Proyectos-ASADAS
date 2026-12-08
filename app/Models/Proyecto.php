@@ -117,6 +117,17 @@ public function avances(): HasMany
     );
 }
 
+public function ultimoAvance(): HasOne
+{
+    return $this->hasOne(
+        AvanceProyecto::class,
+        'proyecto_id'
+    )->ofMany([
+        'fecha' => 'max',
+        'id' => 'max',
+    ]);
+}
+
 public function incidencias(): HasMany
 {
     return $this->hasMany(

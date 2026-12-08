@@ -12,6 +12,7 @@ use App\Http\Controllers\AprobacionProyectoController;
 use App\Http\Controllers\TareaProyectoController;
 use App\Http\Controllers\SeguimientoProyectoController;
 use App\Http\Controllers\DocumentoProyectoController;
+use App\Http\Controllers\ReporteController;
 
 Route::middleware('guest')->group(function () {
 
@@ -215,6 +216,12 @@ Route::delete(
             '/viabilidad/calcular/{id}',
             [ViabilidadController::class, 'calcular']
         )->name('viabilidad.calcular');
+
+        // HU-20 y HU-21: Reportes institucionales
+Route::get(
+    '/reportes',
+    [ReporteController::class, 'index']
+)->name('reportes.index');
     });
 });
 
