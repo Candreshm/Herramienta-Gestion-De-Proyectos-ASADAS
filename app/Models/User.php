@@ -46,6 +46,31 @@ class User extends Authenticatable
         return $this->hasMany(
              Proyecto::class,
              'creado_por_id'
-    );
+        );
+    }
+
+    /**
+     * Verificar si el usuario es Fiscal
+     */
+    public function isFiscal(): bool
+    {
+        return $this->role?->nombre === 'Fiscal';
+    }
+
+    /**
+     * Verificar si el usuario es Administrador
+     */
+    public function isAdmin(): bool
+    {
+        return $this->role?->nombre === 'Administrador';
+    }
+
+    /**
+     * Verificar si el usuario es Responsable de Proyecto
+     */
+    public function isResponsibleProject(): bool
+    {
+        return $this->role?->nombre === 'Responsable de Proyecto';
+    }
 }
 }

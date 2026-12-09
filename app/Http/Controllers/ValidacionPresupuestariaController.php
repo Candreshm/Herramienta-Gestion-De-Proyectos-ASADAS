@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Proyecto;
 use App\Models\ValidacionPresupuestaria;
+use App\Services\AuditoriaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -42,7 +43,25 @@ class ValidacionPresupuestariaController extends Controller
             ],
         ]);
 
-        ValidacionPresupuestaria::updateOrCreate(
+        /*
+        |--------------------------------------------------------------------------
+        | Cargar validación actual para auditoría
+        |--------------------------------------------------------------------------
+        */
+
+        $proyecto->load('validacionPresupuestaria');
+
+        $anterior = $proyecto
+            ->validacionPresupuestaria
+            ?->toArray();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Crear o actualizar validación presupuestaria
+        |--------------------------------------------------------------------------
+        */
+
+        $validacion = ValidacionPresupuestaria::updateOrCreate(
             [
                 'proyecto_id' => $proyecto->id,
             ],
@@ -59,6 +78,27 @@ class ValidacionPresupuestariaController extends Controller
                 'validado_por_id' =>
                     $request->user()->id,
             ]
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | HU-22, HU-23 y HU-24: auditoría
+        |--------------------------------------------------------------------------
+        */
+
+        AuditoriaService::registrar(
+            proyecto: $proyecto,
+            accion: 'PRESUPUESTO_VALIDADO',
+            descripcion:
+                'Se registró o actualizó la validación presupuestaria.',
+            usuario: $request->user(),
+            entidad: ValidacionPresupuestaria::class,
+            entidadId: $validacion->id,
+            datosAnteriores: $anterior,
+            datosNuevos: $validacion
+                ->fresh()
+                ->toArray(),
+            esCritica: true
         );
 
         return redirect()

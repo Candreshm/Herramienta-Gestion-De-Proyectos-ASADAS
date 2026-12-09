@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use App\Services\AuditoriaService;
 
 class ProyectoController extends Controller
 {
@@ -148,6 +149,13 @@ class ProyectoController extends Controller
                     'No se puede modificar un proyecto aprobado o finalizado.'
                 );
         }
+        $datosAnteriores = $proyecto
+    ->only([
+        'codigo',
+        'nombre',
+        'descripcion',
+        'objetivo',
+    ]);
 
         $proyecto->update([
             'codigo' => $request->codigo,
@@ -155,6 +163,24 @@ class ProyectoController extends Controller
             'descripcion' => $request->descripcion,
             'objetivo' => $request->objetivo,
         ]);
+
+        AuditoriaService::registrar(
+    proyecto: $proyecto,
+    accion: 'PROYECTO_MODIFICADO',
+    descripcion:
+        'Se modificó la información general del proyecto.',
+    usuario: $request->user(),
+    entidad: Proyecto::class,
+    entidadId: $proyecto->id,
+    datosAnteriores: $datosAnteriores,
+    datosNuevos: $proyecto
+        ->only([
+            'codigo',
+            'nombre',
+            'descripcion',
+            'objetivo',
+        ])
+);
 
         return redirect()
             ->route('proyectos.show', $proyecto)
@@ -177,6 +203,15 @@ class ProyectoController extends Controller
         UpdateProyectoHu05Request $request,
         Proyecto $proyecto
     ): RedirectResponse {
+        $datosAnteriores = $proyecto
+    ->only([
+        'justificacion',
+        'costo_estimado',
+        'impacto_esperado',
+        'nivel_riesgo',
+        'criticidad',
+        'prioridad',
+    ]);
         $proyecto->update([
             'justificacion' => $request->justificacion,
             'costo_estimado' => $request->costo_estimado,
@@ -207,6 +242,26 @@ class ProyectoController extends Controller
                 ),
             ]);
         }
+
+        AuditoriaService::registrar(
+    proyecto: $proyecto,
+    accion: 'INFORMACION_COMPLEMENTARIA_MODIFICADA',
+    descripcion:
+        'Se modificó la información complementaria del proyecto.',
+    usuario: $request->user(),
+    entidad: Proyecto::class,
+    entidadId: $proyecto->id,
+    datosAnteriores: $datosAnteriores,
+    datosNuevos: $proyecto
+        ->only([
+            'justificacion',
+            'costo_estimado',
+            'impacto_esperado',
+            'nivel_riesgo',
+            'criticidad',
+            'prioridad',
+        ])
+);
 
         return redirect()
             ->route('proyectos.show', $proyecto)

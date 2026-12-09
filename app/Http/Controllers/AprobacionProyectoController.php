@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use App\Services\AuditoriaService;
 
 class AprobacionProyectoController extends Controller
 {
@@ -60,6 +61,9 @@ class AprobacionProyectoController extends Controller
         $proyecto->load([
             'evaluacion',
             'validacionPresupuestaria',
+             'aprobacion',
+
+    'estado',
         ]);
 
         if ($datos['decision'] === 'Aprobado') {
@@ -104,40 +108,83 @@ class AprobacionProyectoController extends Controller
                     );
             }
         }
+$estadoAnterior = $proyecto->estado?->nombre;
 
-        DB::transaction(function () use (
-            $datos,
-            $request,
-            $proyecto
-        ) {
-            AprobacionProyecto::updateOrCreate(
-                [
-                    'proyecto_id' => $proyecto->id,
-                ],
-                [
-                    'decision' => $datos['decision'],
-                    'numero_acuerdo' =>
-                        $datos['numero_acuerdo'] ?? null,
-                    'fecha_acuerdo' =>
-                        $datos['fecha_acuerdo'],
-                    'responsable' =>
-                        $datos['responsable'],
-                    'justificacion' =>
-                        $datos['justificacion'],
-                    'registrado_por_id' =>
-                        $request->user()->id,
-                ]
-            );
 
-            $estado = EstadoProyecto::where(
-                'nombre',
-                $datos['decision']
-            )->firstOrFail();
+       DB::transaction(function () use (
+    $datos,
+    $request,
+    $proyecto,
+    $estadoAnterior
+) {
+    $aprobacionAnterior = $proyecto
+        ->aprobacion
+        ?->toArray();
 
-            $proyecto->update([
-                'estado_id' => $estado->id,
-            ]);
-        });
+    $aprobacion = AprobacionProyecto::updateOrCreate(
+        [
+            'proyecto_id' => $proyecto->id,
+        ],
+        [
+            'decision' => $datos['decision'],
+
+            'numero_acuerdo' =>
+                $datos['numero_acuerdo'] ?? null,
+
+            'fecha_acuerdo' =>
+                $datos['fecha_acuerdo'],
+
+            'responsable' =>
+                $datos['responsable'],
+
+            'justificacion' =>
+                $datos['justificacion'],
+
+            'registrado_por_id' =>
+                $request->user()->id,
+        ]
+    );
+
+    $estado = EstadoProyecto::where(
+        'nombre',
+        $datos['decision']
+    )->firstOrFail();
+
+    $proyecto->update([
+        'estado_proyecto_id' => $estado->id,
+    ]);
+
+    AuditoriaService::registrar(
+        proyecto: $proyecto,
+        accion: $datos['decision'] === 'Aprobado'
+            ? 'PROYECTO_APROBADO'
+            : 'PROYECTO_RECHAZADO',
+        descripcion:
+            'Se registró la decisión '
+            . $datos['decision']
+            . ' para el proyecto.',
+        usuario: $request->user(),
+        entidad: AprobacionProyecto::class,
+        entidadId: $aprobacion->id,
+        datosAnteriores: $aprobacionAnterior,
+        datosNuevos: [
+            'decision' => $datos['decision'],
+            'numero_acuerdo' =>
+                $datos['numero_acuerdo'] ?? null,
+            'fecha_acuerdo' =>
+                $datos['fecha_acuerdo'],
+            'responsable' =>
+                $datos['responsable'],
+            'justificacion' =>
+                $datos['justificacion'],
+            'estado_anterior' =>
+                $estadoAnterior,
+            'estado_nuevo' =>
+                $datos['decision'],
+        ],
+        esCritica: true
+    );
+});
 
         return redirect()
             ->route('proyectos.show', $proyecto)

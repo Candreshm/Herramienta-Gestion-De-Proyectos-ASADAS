@@ -162,7 +162,136 @@
     <h3 class="section-title">
         Documentos del expediente
     </h3>
+<p class="page-subtitle">
+    Documentos activos en el expediente:
+    <strong>{{ $totalDocumentos }}</strong>
+</p>
 
+<form
+    method="GET"
+    action="{{ route(
+        'proyectos.documentos.index',
+        $proyecto
+    ) }}"
+>
+
+    <div class="form-grid">
+
+        <div class="form-group">
+
+            <label
+                for="buscar"
+                class="form-label"
+            >
+                Buscar
+            </label>
+
+            <input
+                type="text"
+                id="buscar"
+                name="buscar"
+                value="{{ request('buscar') }}"
+                placeholder="Nombre, descripción o hash"
+            >
+
+        </div>
+
+        <div class="form-group">
+
+            <label
+                for="filtro_tipo_documento_id"
+                class="form-label"
+            >
+                Tipo de documento
+            </label>
+
+            <select
+                id="filtro_tipo_documento_id"
+                name="tipo_documento_id"
+            >
+
+                <option value="">
+                    Todos
+                </option>
+
+                @foreach($tipos as $tipo)
+
+                    <option
+                        value="{{ $tipo->id }}"
+                        @selected(
+                            request('tipo_documento_id')
+                            == $tipo->id
+                        )
+                    >
+                        {{ $tipo->nombre }}
+                    </option>
+
+                @endforeach
+
+            </select>
+
+        </div>
+
+        <div class="form-group">
+
+            <label
+                for="fecha_desde"
+                class="form-label"
+            >
+                Desde
+            </label>
+
+            <input
+                type="date"
+                id="fecha_desde"
+                name="fecha_desde"
+                value="{{ request('fecha_desde') }}"
+            >
+
+        </div>
+
+        <div class="form-group">
+
+            <label
+                for="fecha_hasta"
+                class="form-label"
+            >
+                Hasta
+            </label>
+
+            <input
+                type="date"
+                id="fecha_hasta"
+                name="fecha_hasta"
+                value="{{ request('fecha_hasta') }}"
+            >
+
+        </div>
+
+    </div>
+
+    <div class="form-actions">
+
+        <button
+            type="submit"
+            class="btn btn-primary"
+        >
+            Filtrar expediente
+        </button>
+
+        <a
+            href="{{ route(
+                'proyectos.documentos.index',
+                $proyecto
+            ) }}"
+            class="btn btn-secondary"
+        >
+            Limpiar filtros
+        </a>
+
+    </div>
+
+</form>
     <div class="table-wrapper">
 
         <table>

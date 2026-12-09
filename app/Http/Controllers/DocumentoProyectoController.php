@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DocumentoProyecto;
 use App\Models\Proyecto;
 use App\Models\TipoDocumento;
+use App\Services\AuditoriaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -14,25 +15,101 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentoProyectoController extends Controller
 {
-    public function index(Proyecto $proyecto): View
-    {
-        $documentos = $proyecto->documentos()
+    public function index(
+        Request $request,
+        Proyecto $proyecto
+    ): View {
+        $query = $proyecto->documentos()
             ->with(['tipo', 'subidoPor'])
-            ->where('activo', true)
-            ->latest()
+            ->where('activo', true);
+
+        /*
+        |--------------------------------------------------------------------------
+        | HU-19: búsqueda libre
+        |--------------------------------------------------------------------------
+        */
+
+        if ($request->filled('buscar')) {
+            $buscar = trim($request->input('buscar'));
+
+            $query->where(function ($q) use ($buscar) {
+                $q->where(
+                    'nombre_original',
+                    'like',
+                    '%' . $buscar . '%'
+                )
+                ->orWhere(
+                    'descripcion',
+                    'like',
+                    '%' . $buscar . '%'
+                )
+                ->orWhere(
+                    'hash_archivo',
+                    'like',
+                    '%' . $buscar . '%'
+                );
+            });
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | HU-19: filtro por tipo documental
+        |--------------------------------------------------------------------------
+        */
+
+        if ($request->filled('tipo_documento_id')) {
+            $query->where(
+                'tipo_documento_id',
+                $request->input('tipo_documento_id')
+            );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | HU-19: rango de fechas
+        |--------------------------------------------------------------------------
+        */
+
+        if ($request->filled('fecha_desde')) {
+            $query->whereDate(
+                'fecha_documento',
+                '>=',
+                $request->input('fecha_desde')
+            );
+        }
+
+        if ($request->filled('fecha_hasta')) {
+            $query->whereDate(
+                'fecha_documento',
+                '<=',
+                $request->input('fecha_hasta')
+            );
+        }
+
+        $documentos = $query
+            ->latest('fecha_documento')
+            ->latest('id')
             ->paginate(10)
             ->withQueryString();
 
-        $tipos = TipoDocumento::where('activo', true)
+        $tipos = TipoDocumento::where(
+            'activo',
+            true
+        )
             ->orderBy('nombre')
             ->get();
+
+        $totalDocumentos = $proyecto->documentos()
+            ->where('activo', true)
+            ->count();
 
         return view(
             'documentos.index',
             compact(
                 'proyecto',
                 'documentos',
-                'tipos'
+                'tipos',
+                'totalDocumentos'
             )
         );
     }
@@ -46,17 +123,20 @@ class DocumentoProyectoController extends Controller
                 'required',
                 'exists:tipos_documento,id',
             ],
+
             'archivo' => [
                 'required',
                 'file',
                 'max:10240',
                 'mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png',
             ],
+
             'descripcion' => [
                 'nullable',
                 'string',
                 'max:5000',
             ],
+
             'fecha_documento' => [
                 'nullable',
                 'date',
@@ -93,7 +173,7 @@ class DocumentoProyectoController extends Controller
             $rutaCompleta
         );
 
-        DocumentoProyecto::create([
+        $documento = DocumentoProyecto::create([
             'proyecto_id' =>
                 $proyecto->id,
 
@@ -129,6 +209,36 @@ class DocumentoProyectoController extends Controller
 
             'activo' => true,
         ]);
+
+        /*
+        |--------------------------------------------------------------------------
+        | HU-22 / HU-23: trazabilidad del documento agregado
+        |--------------------------------------------------------------------------
+        */
+
+        AuditoriaService::registrar(
+            proyecto: $proyecto,
+            accion: 'DOCUMENTO_AGREGADO',
+            descripcion:
+                'Se agregó un documento al expediente del proyecto.',
+            usuario: $request->user(),
+            entidad: DocumentoProyecto::class,
+            entidadId: $documento->id,
+            datosNuevos: [
+                'nombre_original' =>
+                    $documento->nombre_original,
+
+                'tipo_documento_id' =>
+                    $documento->tipo_documento_id,
+
+                'fecha_documento' =>
+                    $documento->fecha_documento
+                        ?->format('Y-m-d'),
+
+                'hash_archivo' =>
+                    $documento->hash_archivo,
+            ]
+        );
 
         return back()->with(
             'success',
@@ -173,9 +283,44 @@ class DocumentoProyectoController extends Controller
             404
         );
 
+        /*
+        |--------------------------------------------------------------------------
+        | Conservar estado previo para auditoría
+        |--------------------------------------------------------------------------
+        */
+
+        $anterior = $documento->toArray();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Retiro lógico del expediente
+        |--------------------------------------------------------------------------
+        */
+
         $documento->update([
             'activo' => false,
         ]);
+
+        /*
+        |--------------------------------------------------------------------------
+        | HU-24: acción crítica
+        |--------------------------------------------------------------------------
+        */
+
+        AuditoriaService::registrar(
+            proyecto: $proyecto,
+            accion: 'DOCUMENTO_RETIRADO',
+            descripcion:
+                'Se retiró un documento del expediente del proyecto.',
+            usuario: request()->user(),
+            entidad: DocumentoProyecto::class,
+            entidadId: $documento->id,
+            datosAnteriores: $anterior,
+            datosNuevos: $documento
+                ->fresh()
+                ->toArray(),
+            esCritica: true
+        );
 
         return back()->with(
             'success',
