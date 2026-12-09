@@ -14,6 +14,7 @@ use App\Http\Controllers\SeguimientoProyectoController;
 use App\Http\Controllers\DocumentoProyectoController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\AuditoriaProyectoController;
+use App\Http\Controllers\AuditoriaGlobalController;
 
 Route::middleware('guest')->group(function () {
 
@@ -225,6 +226,21 @@ Route::get(
 )->name('reportes.index');
 
 // HU-22, HU-23 y HU-24: Historial y auditoría
+        // HU-23: Auditoría Global (solo Fiscal)
+        Route::middleware('fiscal')->group(function () {
+            Route::get('/auditoria', [AuditoriaGlobalController::class, 'index'])
+                ->name('auditoria.global.index');
+
+            Route::get('/auditoria/{auditoria}', [AuditoriaGlobalController::class, 'show'])
+                ->name('auditoria.global.show');
+
+            Route::get('/auditoria/exportar/csv', [AuditoriaGlobalController::class, 'exportCsv'])
+                ->name('auditoria.global.exportCsv');
+
+            Route::get('/auditoria/exportar/pdf', [AuditoriaGlobalController::class, 'exportPdf'])
+                ->name('auditoria.global.exportPdf');
+        });
+
 Route::get(
     '/proyectos/{proyecto}/auditoria',
     [AuditoriaProyectoController::class, 'index']

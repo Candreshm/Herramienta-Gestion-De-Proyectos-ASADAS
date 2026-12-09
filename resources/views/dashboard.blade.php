@@ -43,6 +43,17 @@
 
         @endif
 
+        @if(auth()->user()->isFiscal())
+
+            <a
+                href="{{ route('auditoria.global.index') }}"
+                class="btn btn-warning"
+            >
+                📊 Auditoría Global
+            </a>
+
+        @endif
+
         <a
             href="{{ route('proyectos.index') }}"
             class="btn btn-primary"
